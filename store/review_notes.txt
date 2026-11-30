@@ -1,0 +1,7 @@
+MiCyte is the free companion app to a hosted web service (guideline 3.1.3(f)): each account is an instance that Fruitful Network Development hosts, and the app is that instance's pages in a web view held to micyte.com. Nothing is sold in the app, and the app links to no purchase: the app's user agent removes every plan, card and upgrade control from the pages it is shown.
+
+To review: sign in with the account below. The bar at the foot of the screen holds Network, Instance and Profile; the Instance page switches between the account's documents and its gadgets, and the CRM (Home with its calendar, New job, New contact and the contacts) is one of those gadgets.
+
+Accounts are opened by Fruitful Network Development; a person can ask for one in the app (Create account). Deleting an account starts in the app: Profile > Session > Delete account (guideline 5.1.1(v)).
+
+Links to hosts other than micyte.com (the privacy page on www.micyte.com included) open in Safari.

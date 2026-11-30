@@ -1,0 +1,73 @@
+name: App Store
+
+# The App Store listing, through the App Store Connect API (ci/app_store.py). Started by hand:
+# Actions -> App Store -> Run workflow.
+#
+#   read     what App Store Connect holds now, and what submission still lacks
+#   listing  write store/listing.json: text, categories, age rating, price (free),
+#            territories, screenshots, review notes, and the build
+#   submit   listing, then submit the version for App Review; it is released when approved
+#
+# The key is the TestFlight workflow's (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8). App Review's
+# sign-in and contact are the operator's; they are written only when these optional secrets
+# are set: REVIEW_USERNAME, REVIEW_PASSWORD, REVIEW_FIRST_NAME, REVIEW_LAST_NAME,
+# REVIEW_PHONE, REVIEW_EMAIL. Otherwise they are typed into App Store Connect's App Review
+# Information, which this leaves as it is. App Privacy is answered there too: the API has no
+# door to it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: read, write the listing, or write it and submit for review
+        type: choice
+        options: [read, listing, submit]
+        default: read
+      build:
+        description: Build number to attach (default the newest processed build of 1.0)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: appstore
+  cancel-in-progress: false
+
+jobs:
+  listing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      BUILD: ${{ inputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --quiet 'pyjwt[crypto]==2.10.1' 'requests==2.32.3'
+      - name: The App Store Connect key, for this run only
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          test -n "$ASC_KEY_ID" && test -n "$ASC_ISSUER_ID" && test -n "$ASC_KEY_P8" || {
+            echo "::error::Set the ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 repository secrets"; exit 1; }
+          umask 077
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc_key.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/asc_key.p8" >> "$GITHUB_ENV"
+      - name: App Store Connect (${{ inputs.mode }})
+        env:
+          REVIEW_USERNAME: ${{ secrets.REVIEW_USERNAME }}
+          REVIEW_PASSWORD: ${{ secrets.REVIEW_PASSWORD }}
+          REVIEW_FIRST_NAME: ${{ secrets.REVIEW_FIRST_NAME }}
+          REVIEW_LAST_NAME: ${{ secrets.REVIEW_LAST_NAME }}
+          REVIEW_PHONE: ${{ secrets.REVIEW_PHONE }}
+          REVIEW_EMAIL: ${{ secrets.REVIEW_EMAIL }}
+        run: python ci/app_store.py "${{ inputs.mode }}"
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc_key.p8"

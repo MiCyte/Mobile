@@ -1,0 +1,29 @@
+{
+  "note": "The App Store listing for MiCyte 1.0, written by ci/app_store.py through the App Store Connect API. Text only the operator can declare (App Privacy, the App Review contact and sign-in) is not here.",
+  "app_id": "6834095530",
+  "version": "1.0",
+  "locale": "en-US",
+  "name": "MiCyte",
+  "subtitle": "Your contacts, jobs and data",
+  "description_file": "description.txt",
+  "keywords": "crm,contacts,jobs,calendar,small business,scheduling,customers,clients,documents,instance",
+  "promotional_text": "Book a job for several days and times, see it on your calendar, and keep every contact's address beside it.",
+  "support_url": "https://micyte.com/support",
+  "marketing_url": "https://micyte.com",
+  "privacy_policy_url": "https://micyte.com/privacy",
+  "copyright": "2026 Fruitful Network Development LLC",
+  "primary_category": "BUSINESS",
+  "secondary_category": "PRODUCTIVITY",
+  "release_type": "AFTER_APPROVAL",
+  "review_notes_file": "review_notes.txt",
+  "screenshots": {"APP_IPHONE_69": "screenshots/iphone-6.9"},
+  "age_rating": {
+    "why": "No objectionable content of any kind. The web view is held to micyte.com and every other host opens in Safari, so it is not unrestricted web access. There is no chat between people, no advertising, no gambling, no loot boxes, and nothing one person writes is shown to strangers.",
+    "levels_none": true,
+    "false": ["gambling", "gamblingSimulated", "unrestrictedWebAccess", "lootBox", "messagingAndChat",
+              "parentalControls", "ageAssurance", "advertising", "userGeneratedContent",
+              "healthOrWellnessTopics"]
+  },
+  "price": "free",
+  "availability": "every territory"
+}
