@@ -244,7 +244,7 @@ def write_text(c: Client, want: dict, version: dict) -> str:
     if loc and attrs:
         c.call("PATCH", f"/v1/appStoreVersionLocalizations/{loc['id']}", {"data": {
             "type": "appStoreVersionLocalizations", "id": loc["id"], "attributes": attrs}})
-    else:
+    elif not loc:
         loc = c.call("POST", "/v1/appStoreVersionLocalizations", {"data": {
             "type": "appStoreVersionLocalizations",
             "attributes": {"locale": want["locale"], **attrs},
