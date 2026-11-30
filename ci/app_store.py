@@ -2,8 +2,9 @@
 """The App Store listing for MiCyte, written through the App Store Connect API.
 
     app_store.py read       # what App Store Connect holds now, and what submission still lacks
-    app_store.py listing    # write store/listing.json: text, categories, age rating, price,
-                            # territories, screenshots, review notes, and the build
+    app_store.py listing    # write store/listing.json where App Store Connect is empty: text,
+                            # categories, age rating, price, territories; and the screenshots,
+                            # review notes and build
     app_store.py submit     # listing, then submit the version for App Review
 
 Run by .github/workflows/appstore.yml with the TestFlight workflow's key (ASC_KEY_ID,
@@ -11,6 +12,10 @@ ASC_ISSUER_ID, and the .p8 at ASC_KEY_PATH). BUILD names a build number; by defa
 processed build of the listing's version. What only the operator can declare stays theirs:
 the App Privacy answers (App Store Connect's web form; the API has none) and App Review's
 contact and sign-in, written here only from REVIEW_* secrets when they are set.
+
+Text the operator already typed into App Store Connect is theirs: a field is written only
+where it is empty, or where listing.json's `replace` names it. `read` prints the listing text
+(it is the public listing) and never the App Review sign-in or contact.
 
 Every request goes to api.appstoreconnect.apple.com; nothing secret is printed.
 """
@@ -29,7 +34,6 @@ import requests
 
 API = "https://api.appstoreconnect.apple.com"
 STORE = Path(__file__).resolve().parent.parent / "store"
-LEVELS = ("NONE", "INFREQUENT_OR_MILD", "FREQUENT_OR_INTENSE")
 
 
 class Refused(Exception):
@@ -105,6 +109,15 @@ def editable_info(c: Client, app: str) -> dict:
     return next((i for i in infos if state(i) not in done), infos[0])
 
 
+def manual_prices(c: Client, price: dict | None) -> list[dict]:
+    """The schedule's prices; none when no schedule was ever made (its id is then the app's,
+    and asking for its prices answers 404)."""
+    if not price:
+        return []
+    page = c.get(f"/v1/appPriceSchedules/{price['data']['id']}/manualPrices", ok404=True)
+    return (page or {}).get("data") or []
+
+
 def builds_of(c: Client, app: str, version: str) -> list[dict]:
     return c.all(f"/v1/builds?filter[app]={app}&filter[preReleaseVersion.version]={version}"
                  "&sort=-uploadedDate&limit=20&fields[builds]=version,processingState,uploadedDate,expired")
@@ -140,8 +153,8 @@ def read(c: Client, want: dict) -> list[str]:
         lacks.append(f"no {want['locale']} version text")
     else:
         la = loc["attributes"]
-        print("  version text: " + ", ".join(f"{k} {len(la.get(k) or '')} chars" for k in
-              ("description", "keywords", "promotionalText", "supportUrl", "marketingUrl")))
+        for k in ("description", "keywords", "promotionalText", "supportUrl", "marketingUrl"):
+            print(f"  {k}: {la.get(k)!r}")
         lacks += [k for k in ("description", "keywords", "supportUrl") if not la.get(k)]
         sets = c.all(f"/v1/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")
         for s in sets:
@@ -167,12 +180,12 @@ def read(c: Client, want: dict) -> list[str]:
     if rating:
         print("  age rating: " + json.dumps(rating["attributes"], sort_keys=True))
         if any(v is None for k, v in rating["attributes"].items() if not k.startswith("ageRating")
-               and k not in ("kidsAgeBand", "koreaAgeRatingOverride")):
+               and k not in want["age_rating"]["leave"]):
             lacks.append("age rating unanswered")
     else:
         lacks.append("age rating")
     price = c.get(f"/v1/apps/{app}/appPriceSchedule", ok404=True)
-    manual = c.all(f"/v1/appPriceSchedules/{price['data']['id']}/manualPrices") if price else []
+    manual = manual_prices(c, price)
     print(f"  price schedule: {'set, ' + str(len(manual)) + ' manual price(s)' if manual else 'NONE'}")
     if not manual:
         lacks.append("price")
@@ -210,17 +223,25 @@ def read(c: Client, want: dict) -> list[str]:
 
 # ---- writing -------------------------------------------------------------------------------
 
+def unset(held: dict, mine: dict, replace: list[str]) -> dict:
+    """The fields of ``mine`` App Store Connect holds empty, or that ``replace`` names."""
+    return {k: v for k, v in mine.items() if v and (k in replace or not held.get(k))}
+
+
 def write_text(c: Client, want: dict, version: dict) -> str:
-    vid = version["id"]
-    c.call("PATCH", f"/v1/appStoreVersions/{vid}", {"data": {
-        "type": "appStoreVersions", "id": vid,
-        "attributes": {"copyright": want["copyright"], "releaseType": want["release_type"]}}})
-    attrs = {"description": want["description"], "keywords": want["keywords"],
-             "promotionalText": want["promotional_text"], "supportUrl": want["support_url"],
-             "marketingUrl": want["marketing_url"]}
+    vid, replace = version["id"], want.get("replace") or []
+    attrs = unset(version["attributes"], {"copyright": want["copyright"],
+                                          "releaseType": want["release_type"]}, replace)
+    if attrs:
+        c.call("PATCH", f"/v1/appStoreVersions/{vid}", {"data": {
+            "type": "appStoreVersions", "id": vid, "attributes": attrs}})
+    mine = {"description": want["description"], "keywords": want["keywords"],
+            "promotionalText": want["promotional_text"], "supportUrl": want["support_url"],
+            "marketingUrl": want["marketing_url"]}
     locs = c.all(f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations")
     loc = next((l for l in locs if l["attributes"]["locale"] == want["locale"]), None)
-    if loc:
+    attrs = unset(loc["attributes"], mine, replace) if loc else mine
+    if loc and attrs:
         c.call("PATCH", f"/v1/appStoreVersionLocalizations/{loc['id']}", {"data": {
             "type": "appStoreVersionLocalizations", "id": loc["id"], "attributes": attrs}})
     else:
@@ -228,49 +249,62 @@ def write_text(c: Client, want: dict, version: dict) -> str:
             "type": "appStoreVersionLocalizations",
             "attributes": {"locale": want["locale"], **attrs},
             "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": vid}}}}})["data"]
-    print("  version text written")
+    print(f"  version text: wrote {sorted(attrs) or 'nothing (all set)'}")
     info = editable_info(c, want["app_id"])
-    c.call("PATCH", f"/v1/appInfos/{info['id']}", {"data": {
-        "type": "appInfos", "id": info["id"], "relationships": {
-            "primaryCategory": {"data": {"type": "appCategories", "id": want["primary_category"]}},
-            "secondaryCategory": {"data": {"type": "appCategories", "id": want["secondary_category"]}}}}})
+    primary = (c.get(f"/v1/appInfos/{info['id']}/primaryCategory", ok404=True) or {}).get("data")
+    if not primary or "categories" in replace:
+        c.call("PATCH", f"/v1/appInfos/{info['id']}", {"data": {
+            "type": "appInfos", "id": info["id"], "relationships": {
+                "primaryCategory": {"data": {"type": "appCategories", "id": want["primary_category"]}},
+                "secondaryCategory": {"data": {"type": "appCategories",
+                                               "id": want["secondary_category"]}}}}})
+        print("  categories written")
     names = {"name": want["name"], "subtitle": want["subtitle"],
              "privacyPolicyUrl": want["privacy_policy_url"]}
     infolocs = c.all(f"/v1/appInfos/{info['id']}/appInfoLocalizations")
     il = next((l for l in infolocs if l["attributes"]["locale"] == want["locale"]), None)
     if il:
-        c.call("PATCH", f"/v1/appInfoLocalizations/{il['id']}", {"data": {
-            "type": "appInfoLocalizations", "id": il["id"], "attributes": names}})
+        attrs = unset(il["attributes"], names, replace)
+        if attrs:
+            c.call("PATCH", f"/v1/appInfoLocalizations/{il['id']}", {"data": {
+                "type": "appInfoLocalizations", "id": il["id"], "attributes": attrs}})
+        print(f"  app info text: wrote {sorted(attrs) or 'nothing (all set)'}")
     else:
         c.call("POST", "/v1/appInfoLocalizations", {"data": {
             "type": "appInfoLocalizations", "attributes": {"locale": want["locale"], **names},
             "relationships": {"appInfo": {"data": {"type": "appInfos", "id": info["id"]}}}}})
-    print("  name, subtitle, privacy url and categories written")
     rating = (c.get(f"/v1/appInfos/{info['id']}/ageRatingDeclaration", ok404=True) or {}).get("data")
     if rating:
-        # Only the questions this declaration holds: Apple adds questions over time, and a name
-        # it does not hold is refused.
-        held = rating["attributes"]
-        answers = {}
-        for k, v in held.items():
-            if k in want["age_rating"]["false"]:
-                answers[k] = False
-            elif want["age_rating"]["levels_none"] and (v in LEVELS or (
-                    v is None and k not in want["age_rating"]["false"] and not k.startswith("ageRating")
-                    and k not in ("kidsAgeBand", "koreaAgeRatingOverride")
-                    and not isinstance(v, bool))):
-                answers[k] = "NONE"
-        left = sorted(k for k, v in held.items() if v is None and k not in answers
-                      and k not in ("kidsAgeBand", "koreaAgeRatingOverride") and not k.startswith("ageRating"))
-        c.call("PATCH", f"/v1/ageRatingDeclarations/{rating['id']}", {"data": {
-            "type": "ageRatingDeclarations", "id": rating["id"], "attributes": answers}})
-        print(f"  age rating written ({len(answers)} answers)" + (f"; unanswered: {left}" if left else ""))
+        # Only the questions this declaration holds, one at a time: Apple adds questions over
+        # time (dating, shared location, social media in 2026) without saying which are levels
+        # and which yes/no, so an answer it refuses is tried in the other form.
+        answers = want["age_rating"]
+        skip = set(answers["leave"])
+        said, refused = 0, []
+        for k, v in rating["attributes"].items():
+            if v is not None or k in skip or k.startswith("ageRating"):
+                continue
+            first = False if k in answers["false"] else "NONE"
+            for value in (first, "NONE" if first is False else False):
+                try:
+                    c.call("PATCH", f"/v1/ageRatingDeclarations/{rating['id']}", {"data": {
+                        "type": "ageRatingDeclarations", "id": rating["id"],
+                        "attributes": {k: value}}})
+                    said += 1
+                    break
+                except Refused as e:
+                    last = str(e)
+            else:
+                refused.append(f"{k}: {last}")
+        print(f"  age rating: {said} answered" + (f"; refused {refused}" if refused else ""))
+        if refused:
+            raise Refused("age rating questions left unanswered")
     return loc["id"]
 
 
 def write_price(c: Client, app: str) -> None:
     price = c.get(f"/v1/apps/{app}/appPriceSchedule", ok404=True)
-    if price and c.all(f"/v1/appPriceSchedules/{price['data']['id']}/manualPrices"):
+    if manual_prices(c, price):
         print("  price: already set")
         return
     points = c.all(f"/v1/apps/{app}/appPricePoints?filter[territory]=USA&limit=200"

@@ -16,14 +16,35 @@
   "secondary_category": "PRODUCTIVITY",
   "release_type": "AFTER_APPROVAL",
   "review_notes_file": "review_notes.txt",
-  "screenshots": {"APP_IPHONE_69": "screenshots/iphone-6.9"},
+  "screenshots": {
+    "APP_IPHONE_69": "screenshots/iphone-6.9"
+  },
   "age_rating": {
-    "why": "No objectionable content of any kind. The web view is held to micyte.com and every other host opens in Safari, so it is not unrestricted web access. There is no chat between people, no advertising, no gambling, no loot boxes, and nothing one person writes is shown to strangers.",
-    "levels_none": true,
-    "false": ["gambling", "gamblingSimulated", "unrestrictedWebAccess", "lootBox", "messagingAndChat",
-              "parentalControls", "ageAssurance", "advertising", "userGeneratedContent",
-              "healthOrWellnessTopics"]
+    "why": "No objectionable content of any kind. The web view is held to micyte.com and every other host opens in Safari, so it is not unrestricted web access. There is no chat between people, no advertising, no gambling, no loot boxes, and nothing one person writes is shown to strangers. No dating, no location shared with others, and it is not a social network.",
+    "false": [
+      "gambling",
+      "unrestrictedWebAccess",
+      "lootBox",
+      "messagingAndChat",
+      "parentalControls",
+      "ageAssurance",
+      "advertising",
+      "userGeneratedContent",
+      "healthOrWellnessTopics",
+      "sharedLocation",
+      "socialMedia",
+      "socialMediaAgeRestricted",
+      "datingAndRelationships"
+    ],
+    "leave": [
+      "kidsAgeBand",
+      "koreaAgeRatingOverride",
+      "developerAgeRatingInfoUrl",
+      "gracRatingClassificationNumber"
+    ]
   },
   "price": "free",
-  "availability": "every territory"
+  "availability": "every territory",
+  "replace": [],
+  "replace_note": "Fields App Store Connect already holds are kept; name one here to overwrite it."
 }
