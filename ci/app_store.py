@@ -383,6 +383,17 @@ def write_review(c: Client, want: dict, vid: str) -> None:
             attrs[field] = env[key]
     detail = (c.get(f"/v1/appStoreVersions/{vid}/appStoreReviewDetail", ok404=True) or {}).get("data")
     if detail:
+        held = detail["attributes"]
+        if all(held.get(k) == v for k, v in attrs.items()):
+            print("  review details: already as written")
+            return
+        # Once the details exist, Apple refuses an update that lacks the contact (first name,
+        # last name, phone, email), even one that only changes the notes.
+        if not all(held.get(f) or attrs.get(f) for f in (
+                "contactFirstName", "contactLastName", "contactPhone", "contactEmail")):
+            print("  review details: not updated; App Store Connect needs the App Review contact "
+                  "first (App Review Information, or the REVIEW_* secrets)")
+            return
         c.call("PATCH", f"/v1/appStoreReviewDetails/{detail['id']}", {"data": {
             "type": "appStoreReviewDetails", "id": detail["id"], "attributes": attrs}})
     else:
