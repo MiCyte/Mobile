@@ -285,6 +285,7 @@ def write_text(c: Client, want: dict, version: dict) -> str:
             if v is not None or k in skip or k.startswith("ageRating"):
                 continue
             first = False if k in answers["false"] else "NONE"
+            tried = []
             for value in (first, "NONE" if first is False else False):
                 try:
                     c.call("PATCH", f"/v1/ageRatingDeclarations/{rating['id']}", {"data": {
@@ -293,9 +294,9 @@ def write_text(c: Client, want: dict, version: dict) -> str:
                     said += 1
                     break
                 except Refused as e:
-                    last = str(e)
+                    tried.append(f"{value!r}: {str(e).split(': ', 1)[-1]}")
             else:
-                refused.append(f"{k}: {last}")
+                refused.append(f"{k} ({' / '.join(tried)})")
         print(f"  age rating: {said} answered" + (f"; refused {refused}" if refused else ""))
         if refused:
             raise Refused("age rating questions left unanswered")
