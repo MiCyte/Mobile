@@ -346,7 +346,8 @@ def write_screenshots(c: Client, want: dict, loc_id: str) -> None:
     for kind, folder in want["screenshots"].items():
         files = sorted((STORE / folder).glob("*.png"))
         if not files:
-            raise Refused(f"no screenshots in store/{folder}")
+            print(f"  screenshots {kind}: none in store/{folder}; left as App Store Connect has them")
+            continue
         s = sets.get(kind) or c.call("POST", "/v1/appScreenshotSets", {"data": {
             "type": "appScreenshotSets", "attributes": {"screenshotDisplayType": kind},
             "relationships": {"appStoreVersionLocalization": {"data": {
@@ -442,9 +443,9 @@ def main(mode: str) -> int:
             loc_id = write_text(c, want, version)
             write_price(c, want["app_id"])
             write_availability(c, want["app_id"])
-            write_screenshots(c, want, loc_id)
             write_review(c, want, version["id"])
             attach_build(c, want, version["id"])
+            write_screenshots(c, want, loc_id)
         lacks = read(c, want)
         if lacks:
             print("STILL LACKING: " + "; ".join(lacks))
