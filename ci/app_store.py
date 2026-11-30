@@ -275,31 +275,19 @@ def write_text(c: Client, want: dict, version: dict) -> str:
             "relationships": {"appInfo": {"data": {"type": "appInfos", "id": info["id"]}}}}})
     rating = (c.get(f"/v1/appInfos/{info['id']}/ageRatingDeclaration", ok404=True) or {}).get("data")
     if rating:
-        # Only the questions this declaration holds, one at a time: Apple adds questions over
-        # time (dating, shared location, social media in 2026) without saying which are levels
-        # and which yes/no, so an answer it refuses is tried in the other form.
+        # Every question this declaration holds, in ONE request: App Store Connect refuses an
+        # answer sent without the others it requires. Yes/no questions are named in the
+        # listing; every other is a level, answered NONE. Apple adds questions over time
+        # (dating, shared location, social media by 2026), and one it adds that is neither
+        # named nor a level is refused by name.
         answers = want["age_rating"]
-        skip = set(answers["leave"])
-        said, refused = 0, []
-        for k, v in rating["attributes"].items():
-            if v is not None or k in skip or k.startswith("ageRating"):
-                continue
-            first = False if k in answers["false"] else "NONE"
-            tried = []
-            for value in (first, "NONE" if first is False else False):
-                try:
-                    c.call("PATCH", f"/v1/ageRatingDeclarations/{rating['id']}", {"data": {
-                        "type": "ageRatingDeclarations", "id": rating["id"],
-                        "attributes": {k: value}}})
-                    said += 1
-                    break
-                except Refused as e:
-                    tried.append(f"{value!r}: {str(e).split(': ', 1)[-1]}")
-            else:
-                refused.append(f"{k} ({' / '.join(tried)})")
-        print(f"  age rating: {said} answered" + (f"; refused {refused}" if refused else ""))
-        if refused:
-            raise Refused("age rating questions left unanswered")
+        held = rating["attributes"]
+        said = {k: (False if k in answers["false"] else "NONE") for k in held
+                if k not in answers["leave"] and not k.startswith("ageRating")}
+        c.call("PATCH", f"/v1/ageRatingDeclarations/{rating['id']}", {"data": {
+            "type": "ageRatingDeclarations", "id": rating["id"], "attributes": said}})
+        print(f"  age rating: {sum(v is False for v in said.values())} no, "
+              f"{sum(v == 'NONE' for v in said.values())} none")
     return loc["id"]
 
 
