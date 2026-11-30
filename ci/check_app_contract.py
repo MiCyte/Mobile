@@ -9,6 +9,7 @@ launches and screenshots exactly like the right thing. This fails the build inst
 """
 import json
 import plistlib
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -42,6 +43,23 @@ def problems() -> list[str]:
     # area by WebKit itself.
     if (config.get("ios") or {}).get("contentInset") != "never":
         found.append("ios.contentInset is not \"never\": the app's background would show as a bar under the page")
+    # The accounts on this phone (2026-11-30): a sign-in is its cookies on the hosts the web
+    # view may show, so the plugin keeps exactly those hosts' cookies. A host added to one
+    # list and not the other would keep half a sign-in, which switches to a sign-in page.
+    plugin = (ROOT / "ios/App/App/AccountsPlugin.swift").read_text()
+    hosts = re.search(r"static let sessionHosts = \[([^\]]*)\]", plugin)
+    kept = sorted(re.findall(r'"([^"]+)"', hosts.group(1))) if hosts else []
+    if kept != allowed:
+        found.append(f"AccountsPlugin.sessionHosts {kept} and allowNavigation {allowed} differ")
+    # The page asks for the plugin by this name (the portal's profile, "Accounts on this phone").
+    if 'jsName = "MiCyteAccounts"' not in plugin:
+        found.append("AccountsPlugin is not named MiCyteAccounts, the name the portal calls")
+    controller = (ROOT / "ios/App/App/MainViewController.swift").read_text()
+    if "registerPluginInstance(AccountsPlugin())" not in controller:
+        found.append("MainViewController does not register AccountsPlugin")
+    project = (ROOT / "ios/App/App.xcodeproj/project.pbxproj").read_text()
+    if "AccountsPlugin.swift in Sources" not in project:
+        found.append("AccountsPlugin.swift is not in the app target's sources")
     # `npx cap sync ios` copies the configuration into the app; the copy is what ships.
     synced = ROOT / "ios/App/App/capacitor.config.json"
     if synced.exists():
