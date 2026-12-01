@@ -3,7 +3,8 @@
 
     app_store.py read       # what App Store Connect holds now, and what submission still lacks
     app_store.py listing    # write store/listing.json where App Store Connect is empty: text,
-                            # categories, age rating, price, territories; and the screenshots,
+                            # categories, age rating, price, territories (all but the
+                            # listing's withheld ones); and the screenshots,
                             # review notes and build
     app_store.py submit     # listing, then submit the version for App Review
 
@@ -196,12 +197,15 @@ def read(c: Client, want: dict) -> list[str]:
         lacks.append("price")
     avail = c.get(f"/v1/apps/{app}/appAvailabilityV2", ok404=True)
     if avail:
-        terr = c.all(f"/v2/appAvailabilities/{avail['data']['id']}/territoryAvailabilities"
-                     "?limit=200&fields[territoryAvailabilities]=available")
-        on = sum(1 for t in terr if t["attributes"].get("available"))
-        print(f"  availability: {on} territories available")
+        withheld = want.get("withheld_territories") or {}
+        on = [t for t in territory_availabilities(c, avail["data"]["id"]) if t["available"]]
+        print(f"  availability: {len(on)} territories available"
+              + (f", withheld: {', '.join(sorted(withheld))}" if withheld else ""))
         if not on:
             lacks.append("no territory available")
+        still = sorted(t["territory"] for t in on if t["territory"] in withheld)
+        if still:
+            lacks.append("withheld but still available: " + ", ".join(still))
     else:
         print("  availability: NONE")
         lacks.append("availability")
@@ -316,11 +320,33 @@ def write_price(c: Client, app: str) -> None:
     print("  price: free, from the US base territory")
 
 
-def write_availability(c: Client, app: str) -> None:
-    if c.get(f"/v1/apps/{app}/appAvailabilityV2", ok404=True):
+def territory_availabilities(c: Client, avail_id: str) -> list[dict]:
+    """Each territory's availability: its id, its territory's code (CHN) and whether it is on."""
+    rows = c.all(f"/v2/appAvailabilities/{avail_id}/territoryAvailabilities?limit=200"
+                 "&include=territory")
+    out = [{"id": r["id"], "available": bool(r["attributes"].get("available")),
+            "territory": (((r.get("relationships") or {}).get("territory") or {}).get("data")
+                          or {}).get("id")} for r in rows]
+    # Without its territory a row cannot be told withheld or not, and reading every row as
+    # "not withheld" would report a withheld territory as off while it is still sold.
+    if any(not t["territory"] for t in out):
+        raise Refused("territory availabilities came back without their territories")
+    return out
+
+
+def write_availability(c: Client, want: dict) -> None:
+    app, withheld = want["app_id"], want.get("withheld_territories") or {}
+    avail = c.get(f"/v1/apps/{app}/appAvailabilityV2", ok404=True)
+    if avail:
         print("  availability: already set")
+        for t in territory_availabilities(c, avail["data"]["id"]):
+            if t["available"] and t["territory"] in withheld:
+                c.call("PATCH", f"/v1/territoryAvailabilities/{t['id']}", {"data": {
+                    "type": "territoryAvailabilities", "id": t["id"],
+                    "attributes": {"available": False}}})
+                print(f"  availability: {t['territory']} withheld")
         return
-    territories = c.all("/v1/territories?limit=200")
+    territories = [t for t in c.all("/v1/territories?limit=200") if t["id"] not in withheld]
     included = [{"type": "territoryAvailabilities", "id": f"${{t{i}}}",
                  "attributes": {"available": True},
                  "relationships": {"territory": {"data": {"type": "territories", "id": t["id"]}}}}
@@ -451,7 +477,7 @@ def main(mode: str) -> int:
             version = version_of(c, want["app_id"], want["version"], create=True)
             loc_id = write_text(c, want, version)
             write_price(c, want["app_id"])
-            write_availability(c, want["app_id"])
+            write_availability(c, want)
             write_review(c, want, version["id"])
             attach_build(c, want, version["id"])
             write_screenshots(c, want, loc_id)

@@ -44,7 +44,10 @@
     ]
   },
   "price": "free",
-  "availability": "every territory",
+  "availability": "every territory but the withheld ones, and new ones as Apple adds them",
+  "withheld_territories": {
+    "CHN": "China mainland lists an app only with an ICP filing number from China's Ministry of Industry and Information Technology, which takes a business entity in China; and it blocks submission until its Security Assessment and AI Generated or Synthetic Content forms are answered. The operator, 2026-12-01: withhold it."
+  },
   "replace": [],
   "replace_note": "Fields App Store Connect already holds are kept; name one here to overwrite it."
 }
