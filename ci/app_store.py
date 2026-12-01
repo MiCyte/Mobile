@@ -63,9 +63,14 @@ class Client:
             return None
         if r.status_code >= 400:
             errors = (r.json().get("errors") if r.content else None) or [{"detail": r.text[:300]}]
-            raise Refused(f"{method} {path.split('?')[0]} -> {r.status_code}: " + "; ".join(
-                f"{e.get('code', '')} {e.get('title', '')} {e.get('detail', '')}".strip()
-                for e in errors))
+            # A 409 on submission names its reasons only under meta.associatedErrors (by the
+            # resource each concerns), so those are part of what is refused.
+            said = [f"{e.get('code', '')} {e.get('title', '')} {e.get('detail', '')}".strip()
+                    for e in errors]
+            for e in errors:
+                for where, more in ((e.get("meta") or {}).get("associatedErrors") or {}).items():
+                    said += [f"[{where}] {m.get('code', '')} {m.get('detail', '')}".strip() for m in more]
+            raise Refused(f"{method} {path.split('?')[0]} -> {r.status_code}: " + "; ".join(said))
         return r.json() if r.content else {}
 
     def get(self, path: str, **kw):
