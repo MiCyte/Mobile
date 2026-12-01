@@ -210,10 +210,11 @@ def read(c: Client, want: dict) -> list[str]:
               + f", notes {len(da.get('notes') or '')} chars")
         if not (da.get("contactEmail") and da.get("contactPhone") and da.get("contactFirstName")):
             lacks.append("App Review contact (the operator's)")
-        if not (da.get("demoAccountName") and da.get("demoAccountPassword")):
+        if da.get("demoAccountRequired") and not (da.get("demoAccountName")
+                                                  and da.get("demoAccountPassword")):
             lacks.append("App Review sign-in (the operator's account)")
     else:
-        lacks += ["App Review contact (the operator's)", "App Review sign-in (the operator's account)"]
+        lacks.append("App Review contact (the operator's)")
     subs = c.all(f"/v1/reviewSubmissions?filter[app]={app}&filter[platform]=IOS&limit=20")
     for s in subs[:4]:
         print(f"  review submission {s['id'][:8]}: {s['attributes'].get('state')}")
@@ -377,6 +378,9 @@ def write_review(c: Client, want: dict, vid: str) -> None:
     if env["REVIEW_USERNAME"] and env["REVIEW_PASSWORD"]:
         attrs.update(demoAccountRequired=True, demoAccountName=env["REVIEW_USERNAME"],
                      demoAccountPassword=env["REVIEW_PASSWORD"])
+    else:
+        # The app opens on the network signed out (2026-12-01), so review needs no account.
+        attrs.update(demoAccountRequired=False)
     for key, field in (("REVIEW_FIRST_NAME", "contactFirstName"), ("REVIEW_LAST_NAME", "contactLastName"),
                        ("REVIEW_PHONE", "contactPhone"), ("REVIEW_EMAIL", "contactEmail")):
         if env[key]:

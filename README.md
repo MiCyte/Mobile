@@ -3,14 +3,15 @@
 The MiCyte app: your hosted [MiCyte](https://github.com/MiCyte/MiCyte) instance on your
 phone. It opens the same dashboard as the web, at `https://micyte.com/dashboard/`, signed in
 with the same account, inside a native shell built with [Capacitor](https://capacitorjs.com).
+Without an account it opens on the network, signed out (`https://micyte.com/network`).
 One project builds the iOS app now and the Android app later.
 
 ## What the app is, exactly
 
 | Piece | Where |
 |---|---|
-| Start page | `https://micyte.com/dashboard/` (`capacitor.config.json`, `server.url`) |
-| Sign-in | the hosted door's own sign-in page, inside the app; the web view keeps the session |
+| Start page | `https://micyte.com/dashboard/` (`capacitor.config.json`, `server.url`) once an account is kept on the phone; `https://micyte.com/network`, the network signed out, before (`MainViewController.instanceDescriptor`) |
+| Sign-in | from the network's menu (Sign in), the hosted door's own sign-in page, inside the app; the web view keeps the session |
 | Pages it may show | `micyte.com` and `auth.fruitfulnetworkdevelopment.com` only (app-bound domains); any other link opens in Safari |
 | How the portal knows it is the app | the user agent ends in `MiCyteApp/<version>` |
 | Native | pull down to reload, swipe back, an offline page (`www/offline.html`) |

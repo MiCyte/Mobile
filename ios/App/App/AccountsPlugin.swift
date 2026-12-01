@@ -162,9 +162,10 @@ public class AccountsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// The dashboard by name, not the server URL: a phone that kept no account at start opened
+    /// on Browse (`MainViewController.instanceDescriptor`).
     private func openDashboard() {
-        guard let webView = bridge?.webView, let url = bridge?.config.serverURL else { return }
-        webView.load(URLRequest(url: url))
+        bridge?.webView?.load(URLRequest(url: MainViewController.dashboard))
     }
 }
 
