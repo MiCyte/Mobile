@@ -4,16 +4,16 @@
   "version": "1.0",
   "locale": "en-US",
   "name": "MiCyte",
-  "subtitle": "Your contacts, jobs and data",
+  "subtitle": "Independent Connection",
   "description_file": "description.txt",
-  "keywords": "crm,contacts,jobs,calendar,small business,scheduling,customers,clients,documents,instance",
-  "promotional_text": "Book a job for several days and times, see it on your calendar, and keep every contact's address beside it.",
+  "keywords": "farm,farmers market,local food,co-op,network,contacts,jobs,calendar,crm,small business,Ohio,records",
+  "promotional_text": "Browse the MiCyte network without an account: its map, profiles and open channels. Sign in to keep your contacts, jobs and calendar in your own hosted instance.",
   "support_url": "https://micyte.com/support",
   "marketing_url": "https://micyte.com",
   "privacy_policy_url": "https://micyte.com/privacy",
   "copyright": "2026 Fruitful Network Development LLC",
-  "primary_category": "BUSINESS",
-  "secondary_category": "PRODUCTIVITY",
+  "primary_category": "PRODUCTIVITY",
+  "secondary_category": "BUSINESS",
   "release_type": "AFTER_APPROVAL",
   "review_notes_file": "review_notes.txt",
   "screenshots": {
@@ -48,6 +48,10 @@
   "withheld_territories": {
     "CHN": "China mainland lists an app only with an ICP filing number from China's Ministry of Industry and Information Technology, which takes a business entity in China; and it blocks submission until its Security Assessment and AI Generated or Synthetic Content forms are answered. The operator, 2026-12-01: withhold it."
   },
-  "replace": [],
-  "replace_note": "Fields App Store Connect already holds are kept; name one here to overwrite it."
+  "replace": [
+    "description",
+    "keywords",
+    "promotionalText"
+  ],
+  "replace_note": "Fields App Store Connect already holds are kept; name one here to overwrite it. The operator, 2026-12-01: the app opens on the network without an account, so the description, keywords and promotional text are written from these files (edit them here). The subtitle and the category order are the operator's, as typed in App Store Connect."
 }

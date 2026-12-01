@@ -1,15 +1,23 @@
-MiCyte is your own instance: one place, hosted for you, that keeps your contacts, your jobs, your calendar and your documents, and connects you to the channels you belong to.
+MiCyte is the app for the MiCyte network and for your own MiCyte instance: the hosted workspace where farms, markets, organizations and small businesses keep their records, their website and their place on the network.
 
-Sign in with your MiCyte account to:
+Open the app and browse the network, no account needed:
+
+• See on a map where the network's profiles are, county by county.
+• Search profiles, places and channels.
+• Visit open channels such as AGNET, the farm network's market demand by product and day.
+
+Sign in with your MiCyte account to work in your instance, from the same dashboard you use on the web:
 
 • Keep contacts with their home addresses, and find one by name as you book a job.
 • Book a job for one day or several, all day or at set times, and see every one on your calendar.
 • Keep track of jobs still waiting on a customer, and jobs with no date yet.
 • See your year at a glance: jobs, recorded income and the average price for each kind of work.
-• Browse the network: the open channels and directories your instance can reach.
+• Keep your profile and your organization's details up to date.
 • Keep more than one account on your phone and switch between them from your profile, without signing in again.
 
-The app shows the pages your account has, exactly as they appear on the web. Your data stays on your instance, hosted by Fruitful Network Development in Northeast Ohio. The MiCyte software is open source.
+Accounts are opened by Fruitful Network Development for the organizations it hosts. The app shows the pages your account has, exactly as they appear on the web, and your data stays on your instance.
+
+MiCyte is open-source software, maintained by Fruitful Network Development in Northeast Ohio.
 
 Help: micyte.com/support
 Privacy: micyte.com/privacy

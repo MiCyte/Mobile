@@ -7,6 +7,8 @@
                             # listing's withheld ones); and the screenshots,
                             # review notes and build
     app_store.py submit     # listing, then submit the version for App Review
+    app_store.py withdraw   # take a version waiting for review out of it ("Remove from Review"),
+                            # so its locked fields can be written; `submit` sends it back
 
 Run by .github/workflows/appstore.yml with the TestFlight workflow's key (ASC_KEY_ID,
 ASC_ISSUER_ID, and the .p8 at ASC_KEY_PATH). BUILD names a build number; by default the newest
@@ -85,6 +87,30 @@ class Client:
             if not nxt:
                 return out
             page = self.get(nxt.removeprefix(API))
+
+
+# What App Store Connect refuses, checked before anything is written: text over its limits
+# (counted in bytes, which is never under Apple's count of characters) and screenshots of a
+# size the display type does not take, portrait or landscape.
+LIMITS = {"name": 30, "subtitle": 30, "promotional_text": 170, "keywords": 100,
+          "description": 4000, "review_notes": 4000}
+SHOT_SIZES = {"APP_IPHONE_67": {(1320, 2868), (1290, 2796), (1260, 2736)}}
+
+
+def check(want: dict) -> None:
+    over = [f"{k} {len(want[k].encode())}/{n}" for k, n in LIMITS.items()
+            if len(want[k].encode()) > n]
+    for kind, folder in want["screenshots"].items():
+        files = sorted((STORE / folder).glob("*.png"))
+        if len(files) > 10:
+            over.append(f"{kind}: {len(files)} screenshots, at most 10")
+        for f in files:
+            head = f.read_bytes()[:24]
+            w, h = int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+            if kind in SHOT_SIZES and not {(w, h), (h, w)} & SHOT_SIZES[kind]:
+                over.append(f"{f.name} is {w}x{h}, not a {kind} size")
+    if over:
+        raise Refused("App Store Connect would refuse: " + "; ".join(over))
 
 
 def listing() -> dict:
@@ -469,10 +495,37 @@ def submit(c: Client, want: dict, vid: str) -> None:
     print(f"  submitted for App Review: {done['data']['attributes'].get('state')}")
 
 
+def withdraw(c: Client, want: dict, vid: str) -> None:
+    """App Store Connect's "Remove from Review": a version waiting for review has its text and
+    screenshots locked. One already in review is left to finish."""
+    waiting = [s for s in c.all(f"/v1/reviewSubmissions?filter[app]={want['app_id']}"
+                                "&filter[platform]=IOS&limit=20")
+               if s["attributes"].get("state") == "WAITING_FOR_REVIEW"]
+    if not waiting:
+        raise Refused("no submission is waiting for review, so none was withdrawn")
+    for s in waiting:
+        c.call("PATCH", f"/v1/reviewSubmissions/{s['id']}", {"data": {
+            "type": "reviewSubmissions", "id": s["id"], "attributes": {"canceled": True}}})
+    for _ in range(60):
+        va = c.get(f"/v1/appStoreVersions/{vid}")["data"]["attributes"]
+        state = va.get("appVersionState") or va.get("appStoreState")
+        if state not in ("WAITING_FOR_REVIEW", "IN_REVIEW"):
+            print(f"  withdrawn from App Review: version {want['version']} is {state}")
+            return
+        time.sleep(5)
+    raise Refused(f"version still {state} five minutes after the withdrawal was asked")
+
+
 def main(mode: str) -> int:
     c, want = Client(), listing()
     try:
+        if mode == "withdraw":
+            version = version_of(c, want["app_id"], want["version"], create=False)
+            if not version:
+                raise Refused(f"no version {want['version']}")
+            withdraw(c, want, version["id"])
         if mode in ("listing", "submit"):
+            check(want)
             print(f"writing the {want['version']} listing")
             version = version_of(c, want["app_id"], want["version"], create=True)
             loc_id = write_text(c, want, version)
@@ -496,6 +549,6 @@ def main(mode: str) -> int:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1] not in ("read", "listing", "submit"):
+    if len(sys.argv) != 2 or sys.argv[1] not in ("read", "listing", "submit", "withdraw"):
         sys.exit(__doc__)
     sys.exit(main(sys.argv[1]))

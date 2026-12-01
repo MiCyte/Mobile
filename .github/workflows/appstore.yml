@@ -7,6 +7,8 @@ name: App Store
 #   listing  write store/listing.json: text, categories, age rating, price (free),
 #            territories, screenshots, review notes, and the build
 #   submit   listing, then submit the version for App Review; it is released when approved
+#   withdraw take a version waiting for review out of it, so its locked text and screenshots
+#            can be written; then run submit
 #
 # The key is the TestFlight workflow's (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8). App Review's
 # sign-in and contact are the operator's; they are written only when these optional secrets
@@ -19,9 +21,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: read, write the listing, or write it and submit for review
+        description: read, write the listing, write it and submit for review, or withdraw from review
         type: choice
-        options: [read, listing, submit]
+        options: [read, listing, submit, withdraw]
         default: read
       build:
         description: Build number to attach (default the newest processed build of 1.0)
